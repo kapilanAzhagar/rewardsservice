@@ -1,0 +1,32 @@
+# Start with Amazon Corretto JDK for Java 17
+FROM amazoncorretto:17-alpine as builder
+  
+  # Install required tools
+RUN apk add --no-cache curl unzip bash python3 py3-pip
+  
+  # Install AWS CLI v2
+RUN curl "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o "awscliv2.zip" \
+&& unzip awscliv2.zip \
+&& ./aws/install \
+&& rm -rf awscliv2.zip
+  
+  # Install Tomcat
+ENV CATALINA_HOME /usr/local/tomcat
+ENV PATH $CATALINA_HOME/bin:$PATH
+RUN curl -O https://downloads.apache.org/tomcat/tomcat-10/v10.1.30/bin/apache-tomcat-10.1.30.tar.gz \
+&& mkdir -p $CATALINA_HOME \
+&& tar xvf apache-tomcat-10.1.30.tar.gz -C $CATALINA_HOME --strip-components=1 \
+&& rm apache-tomcat-10.1.30.tar.gz
+  
+  # Define environment variables for WAR fetch
+ENV S3_BUCKET=my-app-artifacts
+ENV WAR_FILE=myapp.war
+  
+  # Copy WAR file from S3 to Tomcat webapps
+RUN aws s3 cp s3://$S3_BUCKET/$WAR_FILE $CATALINA_HOME/webapps/ROOT.war
+  
+  # Expose Tomcat port
+EXPOSE 8080
+  
+  # Start Tomcat
+CMD ["catalina.sh", "run"]
